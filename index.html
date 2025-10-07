@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taroob's Shikayat Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom Fonts */
+        /* NOTE: Dancing Script has replaced Sacramento for the main headers */
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Playfair+Display:ital,wght@1,400;1,700&family=Dancing+Script:wght@400;700&display=swap');
+        
+        .font-sans { font-family: 'Nunito', sans-serif; }
+        .font-serif { font-family: 'Playfair Display', serif; }
+        .font-cursive { font-family: 'Dancing Script', cursive; } /* Primary Header Font */
+
+        /* Custom Animations */
+        @keyframes pulseSlow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.05); }
+        }
+        .animate-pulseSlow {
+            animation: pulseSlow 3s infinite ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.5s ease-out;
+        }
+        @keyframes spinSlow {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .animate-spinSlow {
+            animation: spinSlow 30s linear infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-pink-50 font-sans">
+    <div id="app">
+        <!-- Application content will be injected here -->
+    </div>
+
+    <footer class="text-center py-4 text-xs text-gray-500 font-sans">
+        Made with the deepest apologies and lots of love.
+    </footer>
+
+    <script>
+        // --- Global State ---
+        let currentPage = 'Home';
+        let forgivenessLevel = 0;
+        let selectedApology = 'none';
+
+        const APP_ROOT = document.getElementById('app');
+        const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeYqU-4nwXPmqXYT15Ixyo4ZA3ZxPL9Oh_Y6cimL2ipxuY-ig/viewform";
+
+        // --- Utility Functions: Icons (Inline SVG) ---
+        const HeartIcon = (className = "w-6 h-6") => `
+          <svg xmlns="http://www.w3.org/2000/svg" class="${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+          </svg>`;
+
+        const PenIcon = (className = "w-6 h-6") => `
+          <svg xmlns="http://www.w3.org/2000/svg" class="${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+          </svg>`;
+        
+        const MenuIcon = (className = "w-6 h-6") => `
+          <svg xmlns="http://www.w3.org/2000/svg" class="${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>
+          </svg>`;
+
+        const StarIcon = (className = "w-6 h-6") => `
+          <svg xmlns="http://www.w3.org/2000/svg" class="${className}" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>`;
+
+        // --- State Setter Functions ---
+        function setPage(page) {
+            currentPage = page;
+            renderApp();
+        }
+
+        function setForgivenessLevel(increment) {
+            forgivenessLevel = Math.min(forgivenessLevel + increment, 100);
+            renderApp();
+        }
+
+        function setSelectedApology(value) {
+            selectedApology = value;
+            renderApp();
+        }
+
+        // --- Component Rendering Functions ---
+
+        function renderNavigation() {
+            const links = [
+                { name: 'Home (Pyaari Introduction)', page: 'Home', icon: HeartIcon },
+                { name: 'Shikayat Darj Karein', page: 'Grievance', icon: PenIcon },
+                { name: 'Love Note Corner', page: 'LoveNotes', icon: StarIcon },
+            ];
+
+            const mobileMenuId = 'mobile-menu-dropdown';
+            
+            let navHtml = `
+            <nav class="bg-red-800 p-4 shadow-xl sticky top-0 z-10 transition-colors duration-300">
+                <div class="max-w-4xl mx-auto flex justify-between items-center">
+                    <!-- Title/Logo -->
+                    <h1 class="text-2xl font-extrabold text-white font-cursive tracking-widest uppercase">
+                        ${HeartIcon("w-6 h-6 inline-block mr-2 fill-white stroke-white")}
+                        TT's Grievance Portal
+                    </h1>
+
+                    <!-- Desktop Links -->
+                    <div class="hidden sm:flex space-x-4">
+                        ${links.map(link => `
+                            <button
+                                data-page="${link.page}"
+                                class="nav-link-btn px-3 py-2 rounded-full font-medium text-sm transition-all duration-200
+                                    ${currentPage === link.page
+                                        ? 'bg-red-700 text-white shadow-md border-2 border-white'
+                                        : 'text-white hover:bg-red-600/70'
+                                    }"
+                            >
+                                ${link.icon("w-4 h-4 inline-block mr-1")}
+                                ${link.name}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <!-- Mobile Menu Button -->
+                    <div class="sm:hidden relative">
+                        <button id="mobile-menu-toggle" class="p-2 rounded-full text-white bg-red-700 hover:bg-red-900 transition-colors duration-200 shadow-md">
+                            ${MenuIcon("w-6 h-6")}
+                        </button>
+                        
+                        <!-- Dropdown Menu -->
+                        <div id="${mobileMenuId}" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl py-1 transform translate-y-1 origin-top-right transition-all duration-300">
+                            ${links.map(link => `
+                                <button
+                                    data-page="${link.page}"
+                                    class="mobile-nav-link-btn block w-full text-left px-4 py-2 text-sm transition-colors duration-150
+                                        ${currentPage === link.page ? 'bg-rose-100 text-red-800 font-semibold' : 'text-gray-700 hover:bg-rose-50'}"
+                                >
+                                    ${link.icon("w-4 h-4 inline-block mr-2 text-red-500")}
+                                    ${link.name}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            </nav>`;
+
+            return navHtml;
+        }
+
+        function renderHomePage() {
+            const statusMessage = () => {
+                if (forgivenessLevel === 100) return "Pardon Earned! 🎉 Please accept my sincerest apology!";
+                if (forgivenessLevel > 75) return "Almost there! Keep going, your heart is melting!";
+                if (forgivenessLevel > 50) return "Halfway to forgiveness! Showing improvement!";
+                if (forgivenessLevel > 25) return "Small steps of progress. Thank you for listening.";
+                return "Start earning your pardon now!";
+            };
+
+            const statusClass = forgivenessLevel === 100 ? 'text-green-600' : 'text-red-700';
+
+            return `
+            <div class="p-8 text-center animate-fadeIn">
+                ${HeartIcon("w-16 h-16 mx-auto text-rose-500 fill-rose-100 mb-6 animate-pulseSlow")}
+                <h2 class="text-5xl font-extrabold text-red-800 mb-4 font-cursive">
+                    Welcome, Meri Pyaari Taroob Tariq!
+                </h2>
+                <p class="text-xl text-gray-600 mb-8 max-w-2xl mx-auto font-sans">
+                    I know I've messed up, and your <span class="font-bold">*naraazgi*</span> is completely valid.
+                    This whole portal is just a tiny attempt to show you how sorry I am and how <span class="font-bold">much you mean to me</span>.
+                </p>
+
+                <div class="bg-white p-6 md:p-10 rounded-3xl shadow-2xl border-4 border-dashed border-rose-300 transform hover:scale-[1.02] transition-transform duration-300 mb-10">
+                    <p class="text-3xl text-red-700 font-serif italic leading-snug">
+                        "I hope this little corner of the internet can help us sort things out.
+                        Your happiness is the only thing that matters to me. Please, tell me everything!"
+                    </p>
+                    <div class="mt-4 text-sm text-gray-500 font-sans">- Your Truly Sorry</div>
+                </div>
+                
+                <!-- Interactive Forgiveness Meter -->
+                <div class="mt-10 max-w-sm mx-auto p-4 bg-rose-50 rounded-xl shadow-inner border border-rose-200">
+                    <h3 class="text-2xl font-bold text-red-800 mb-4 font-serif">Forgiveness Meter: ${forgivenessLevel}%</h3>
+                    <div class="w-full bg-gray-200 rounded-full h-4 mb-4">
+                        <div
+                            class="bg-red-700 h-4 rounded-full transition-all duration-500"
+                            style="width: ${forgivenessLevel}%"
+                        ></div>
+                    </div>
+
+                    <p class="font-semibold transition-colors duration-500 ${statusClass} mb-4 font-sans">
+                        ${statusMessage()}
+                    </p>
+
+                    <button
+                        id="earn-pardon-btn"
+                        ${forgivenessLevel === 100 ? 'disabled' : ''}
+                        class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 px-6 rounded-full shadow-lg transition-all duration-200 disabled:bg-gray-400 disabled:cursor-not-allowed transform hover:scale-105 font-sans"
+                    >
+                        ${forgivenessLevel === 100 ? "Apology Accepted! (I hope)" : "Tap to Earn Pardon (+25%)"}
+                    </button>
+                </div>
+            </div>`;
+        }
+
+        function renderGrievancePage() {
+            const apologyText = selectedApology !== 'none' 
+                ? `Thank you for recognizing the <span class="font-bold">${selectedApology.split('(')[0].trim()}</span>. I promise to deliver!` 
+                : '';
+
+            return `
+            <div class="p-8 text-center animate-fadeIn">
+                ${PenIcon("w-16 h-16 mx-auto text-red-500 mb-6")}
+                <h2 class="text-4xl font-extrabold text-red-800 mb-4 font-cursive">
+                    Shikayat Darj Karein (Grievance Center)
+                </h2>
+                <p class="text-xl text-gray-600 mb-6 max-w-2xl mx-auto font-sans">
+                    Taroob, please use this dedicated space to tell me everything.
+                </p>
+
+                <!-- Interactive Apology Selector -->
+                <div class="mb-10 max-w-sm mx-auto p-4 bg-rose-50 rounded-xl shadow-md border border-rose-200 font-sans">
+                    <label for="apology-selector" class="block text-lg font-bold text-red-700 mb-3">
+                        Acknowledge My Apology Effort:
+                    </label>
+                    <select
+                        id="apology-selector"
+                        class="w-full p-3 border-2 border-rose-300 rounded-lg shadow-inner bg-white text-gray-700 focus:ring-red-500 focus:border-red-500 transition-colors cursor-pointer"
+                    >
+                        <option value="none" ${selectedApology === 'none' ? 'selected' : ''} disabled>Choose a sincere apology...</option>
+                        <option value="verbal" ${selectedApology === 'verbal' ? 'selected' : ''}>The Heartfelt Verbal Apology</option>
+                        <option value="written" ${selectedApology === 'written' ? 'selected' : ''}>The Thoughtful Written Apology (This Portal)</option>
+                        <option value="action" ${selectedApology === 'action' ? 'selected' : ''}>The Future Apology in Action (I'm Planning!)</option>
+                    </select>
+                    ${selectedApology !== 'none' ? `<p class="mt-3 text-sm italic text-red-700 font-semibold animate-fadeIn">${apologyText}</p>` : ''}
+                </div>
+
+                <button
+                    id="open-form-btn"
+                    class="bg-red-700 hover:bg-red-800 text-white font-bold py-4 px-8 rounded-full text-xl shadow-lg transform transition-all duration-300 ease-in-out
+                            hover:scale-105 active:scale-95 border-4 border-white ring-4 ring-rose-300 font-sans"
+                >
+                    ${PenIcon("w-6 h-6 inline-block mr-3")}
+                    <span class="font-extrabold">CLICK HERE TO FILE YOUR SHIKAYAT</span>
+                    ${PenIcon("w-6 h-6 inline-block ml-3")}
+                </button>
+
+                <p class="mt-8 text-sm text-red-400 italic font-sans">
+                    (The form opens in a new tab.)
+                </p>
+            </div>`;
+        }
+
+        function renderLoveNotesPage() {
+            const notes = [
+                { 
+                    title: "I admire your strength", 
+                    content: "Your ability to voice your feelings is a quality I respect deeply.", 
+                    secret: "Every word you share helps me become a better partner.", 
+                    color: "bg-rose-100" 
+                },
+                { 
+                    title: "You are irreplaceable", 
+                    content: "No matter what, you are my favorite person, and you deserve all the happiness.", 
+                    secret: "Seriously, hands down, 10/10.", 
+                    color: "bg-red-100" 
+                },
+                { 
+                    title: "Sorry means I care", 
+                    content: "The reason I'm trying this hard is because losing your smile hurts more than anything.", 
+                    secret: "I promise to try harder every day.", 
+                    color: "bg-green-100" 
+                },
+            ];
+
+            const noteCards = notes.map((note, index) => `
+                <div
+                    class="${note.color} p-5 rounded-xl shadow-md border-2 border-dashed border-gray-400/50 transition-all duration-300 cursor-pointer love-note-card font-sans"
+                    data-index="${index}"
+                >
+                    <h3 class="text-xl font-bold text-gray-800 mb-2 flex justify-between items-center font-serif">
+                        ${note.title}
+                        <span class="icon-placeholder">${StarIcon("w-5 h-5 text-yellow-500 fill-yellow-200")}</span>
+                    </h3>
+                    
+                    <p class="text-gray-600 italic text-sm transition-opacity duration-300">
+                        ${note.content}
+                    </p>
+                    
+                    <p class="mt-3 text-sm text-red-700 font-bold bg-white/80 p-2 rounded border-2 border-red-400 transition-opacity duration-300 hidden secret-message">
+                        <span class="font-cursive italic">Secret Message:</span> ${note.secret}
+                    </p>
+                </div>
+            `).join('');
+
+            return `
+            <div class="p-8 text-center animate-fadeIn">
+                ${StarIcon("w-16 h-16 mx-auto text-yellow-500 fill-yellow-200 mb-6 animate-spinSlow")}
+                <h2 class="text-4xl font-extrabold text-red-800 mb-4 font-cursive">
+                    The Love Note Corner
+                </h2>
+                <p class="text-xl text-gray-600 mb-8 max-w-2xl mx-auto font-sans">
+                    After you’ve told me all your grievances, please remember this. Hover or tap the cards for a secret message!
+                </p>
+
+                <div class="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+                    ${noteCards}
+                </div>
+
+                <!-- Maroon text: 'You mean so much to me' -->
+                <p class="mt-10 text-3xl font-extrabold text-red-900 font-cursive">
+                    You mean so much to me, Taroob Tariq! ${HeartIcon("w-7 h-7 inline text-red-900 fill-red-500 animate-pulseSlow")}
+                </p>
+            </div>`;
+        }
+
+
+        // --- Event Listener Handlers ---
+
+        function handleNavigationEvents() {
+            // Desktop links
+            document.querySelectorAll('.nav-link-btn').forEach(button => {
+                button.onclick = () => setPage(button.dataset.page);
+            });
+
+            // Mobile menu toggle
+            const toggleBtn = document.getElementById('mobile-menu-toggle');
+            const dropdown = document.getElementById('mobile-menu-dropdown');
+            
+            if (toggleBtn) {
+                toggleBtn.onclick = () => {
+                    dropdown.classList.toggle('hidden');
+                };
+            }
+
+            // Mobile links
+            document.querySelectorAll('.mobile-nav-link-btn').forEach(button => {
+                button.onclick = () => {
+                    setPage(button.dataset.page);
+                    dropdown.classList.add('hidden'); // Close menu after selection
+                };
+            });
+        }
+        
+        function handleHomePageEvents() {
+            const pardonBtn = document.getElementById('earn-pardon-btn');
+            if (pardonBtn) {
+                pardonBtn.onclick = () => setForgivenessLevel(25);
+            }
+        }
+
+        function handleGrievancePageEvents() {
+            const formBtn = document.getElementById('open-form-btn');
+            if (formBtn) {
+                formBtn.onclick = () => window.open(GOOGLE_FORM_URL, '_blank');
+            }
+
+            const selector = document.getElementById('apology-selector');
+            if (selector) {
+                // Ensure the selector reflects the current state on load
+                selector.value = selectedApology;
+                selector.onchange = (e) => setSelectedApology(e.target.value);
+            }
+        }
+
+        function handleLoveNotesPageEvents() {
+            document.querySelectorAll('.love-note-card').forEach(card => {
+                const secretMessage = card.querySelector('.secret-message');
+                const iconPlaceholder = card.querySelector('.icon-placeholder');
+
+                // Hover/Touch Start
+                const showSecret = () => {
+                    card.classList.add('shadow-xl', 'scale-[1.05]', 'border-red-500');
+                    card.classList.remove('hover:shadow-lg', 'hover:rotate-1');
+                    secretMessage.classList.remove('hidden');
+                    iconPlaceholder.innerHTML = HeartIcon("w-5 h-5 text-red-500 fill-red-300");
+                };
+
+                // Hover/Touch End
+                const hideSecret = () => {
+                    card.classList.remove('shadow-xl', 'scale-[1.05]', 'border-red-500');
+                    card.classList.add('hover:shadow-lg', 'hover:rotate-1');
+                    iconPlaceholder.innerHTML = StarIcon("w-5 h-5 text-yellow-500 fill-yellow-200");
+                    secretMessage.classList.add('hidden');
+                };
+
+                // Desktop Hover
+                card.onmouseenter = showSecret;
+                card.onmouseleave = hideSecret;
+
+                // Mobile Tap (Toggle functionality)
+                card.ontouchstart = (e) => {
+                    e.preventDefault(); // Prevent accidental scrolling
+                    if (secretMessage.classList.contains('hidden')) {
+                        showSecret();
+                    } else {
+                        hideSecret();
+                    }
+                };
+            });
+        }
+
+        // --- Main Render Function ---
+
+        function renderApp() {
+            let pageContent = '';
+            let mainContentHtml = '';
+
+            switch (currentPage) {
+                case 'Grievance':
+                    pageContent = renderGrievancePage();
+                    break;
+                case 'LoveNotes':
+                    pageContent = renderLoveNotesPage();
+                    break;
+                case 'Home':
+                default:
+                    pageContent = renderHomePage();
+                    break;
+            }
+
+            mainContentHtml = `
+                <main class="max-w-4xl mx-auto p-4 sm:p-6 pb-20">
+                    <div class="bg-white rounded-[3rem] shadow-2xl p-4 sm:p-8 border-4 border-rose-200 min-h-[70vh] relative overflow-hidden">
+                        
+                        <!-- Cute Background elements (non-interactive) -->
+                        <div class="absolute top-4 left-4 text-rose-300 opacity-30">${StarIcon("w-8 h-8")}</div>
+                        <div class="absolute bottom-4 right-4 text-rose-300 opacity-30">${HeartIcon("w-10 h-10")}</div>
+                        
+                        <!-- Page Content -->
+                        ${pageContent}
+                        
+                    </div>
+                </main>`;
+
+            // Render navigation and main content
+            APP_ROOT.innerHTML = renderNavigation() + mainContentHtml;
+
+            // Attach event listeners after content is added to the DOM
+            handleNavigationEvents();
+            if (currentPage === 'Home') handleHomePageEvents();
+            if (currentPage === 'Grievance') handleGrievancePageEvents();
+            if (currentPage === 'LoveNotes') handleLoveNotesPageEvents();
+        }
+
+        // Initialize the app
+        window.onload = renderApp;
+    </script>
+</body>
+</html>
